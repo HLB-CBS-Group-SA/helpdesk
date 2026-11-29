@@ -1,15 +1,27 @@
-name: Pre-build assets
+# DISABLED IN THE HLB FORK (HLB-FORK: ci-fork-workflows-disabled) — do not
+# re-enable without reading this.
+#
+# Upstream added this in v1.31: on a push to `develop` or `main` it calls
+# `frappe/pilot/.github/workflows/app-assets.yml@develop` with `contents: write`,
+# so a workflow from another repository, at a moving branch, can write to this
+# repository. That is the same class of risk as the four inherited workflows we
+# already neutered (build.yml explains the history): this fork must never publish
+# or write from CI. Our branches are `hlb-fork/*`, so it would not fire today, but
+# it would the moment anyone pushes a `main` or `develop` here.
+#
+# Our images are built ONLY by HLB-CBS-Group-SA/HLB-CBS-Helpdesk-Deploy, and
+# Frappe's assets are built there, from the pinned fork tag.
+
+name: Pre-build assets (disabled in fork)
 
 on:
-  push:
-    branches: [develop, main]
+  workflow_dispatch:
 
 jobs:
-  assets:
-    name: Pre-build assets
-    uses: frappe/pilot/.github/workflows/app-assets.yml@develop
-    with:
-      # main supports Frappe v15 and v16; Pilot benches run v16 or later.
-      frappe-branch: ${{ github.ref_name == 'main' && 'version-16' || 'develop' }}
-    permissions:
-      contents: write
+  disabled:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain
+        run: |
+          echo "Disabled in the HLB fork — see the comment at the top of this file."
+          echo "Production images are built by HLB-CBS-Group-SA/HLB-CBS-Helpdesk-Deploy."

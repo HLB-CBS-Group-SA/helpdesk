@@ -16,10 +16,12 @@
     :placeholder="filter.label"
     @update:modelValue="(v) => updateFilter(filter, v || '')"
   />
+  <!-- HLB-FORK: filter-all-options — every value, not the first 10 (app #196). -->
   <Link
     v-else-if="filter.type === 'Link'"
     :model-value="props.value"
     :doctype="filter.options"
+    :page-length="100"
     :placeholder="filter.label"
     :title="props.value ? String(props.value) : undefined"
     class="!min-w-36 max-w-36"

@@ -43,7 +43,7 @@
           </div>
         </div>
         <!-- Status -->
-        <Dropdown :options="statusDropdown" align="end">
+        <Dropdown :options="statusChange.statusOptions" align="end">
           <template #default="{ open }">
             <Button :label="__(ticket.doc.status)" ref="statusRef">
               <template #prefix>
@@ -74,6 +74,59 @@
     @update="ticket.reload()"
   />
   <TicketSubjectModal v-model="showSubjectDialog" />
+  <!-- HLB-FORK: ticket-repeat — see TicketRepeatDialog.vue. -->
+  <TicketRepeatDialog
+    v-if="ticket?.doc?.name"
+    v-model="showRepeatDialog"
+    :ticket="String(ticket.doc.name)"
+  />
+
+  <!-- HLB-FORK: cancel-reason / HLB-FORK: close-comment — the reason and closing-comment
+       dialogs, shared with the mobile page. See TicketStatusDialogs.vue. -->
+  <TicketStatusDialogs :change="statusChange" :ticket="ticket" />
+
+  <!-- HLB-FORK: delete-reason — the single-ticket Delete asks why, like the
+       list's bulk Delete does, and goes through the same endpoint. Upstream's
+       plain confirm called helpdesk.api.ticket.delete_ticket, which
+       company_helpdesk's on_trash guard refuses (no reason given); the refusal
+       then reached toast.error() as an Error object and rendered as an empty
+       bubble (#52). Offered to Super Admins only. -->
+  <Dialog
+    v-model="deleteDialog.show"
+    :title="__('Delete ticket #{0}', [ticket?.doc?.name])"
+  >
+    <template #default>
+      <p class="text-p-sm text-ink-gray-6 mb-3">
+        {{
+          __(
+            "This cannot be undone, so say why — the reason is kept after the ticket is gone."
+          )
+        }}
+      </p>
+      <FormControl
+        v-model="deleteDialog.reason"
+        type="textarea"
+        :label="__('Reason for deletion')"
+        :placeholder="__('e.g. Spam received by email / duplicate of #0123')"
+        :disabled="deleteDialog.loading"
+      />
+      <p v-if="deleteDialog.error" class="text-p-sm text-ink-red-7 mt-2">
+        {{ deleteDialog.error }}
+      </p>
+    </template>
+    <template #actions>
+      <Button
+        class="w-full"
+        variant="solid"
+        theme="red"
+        icon-left="trash-2"
+        :loading="deleteDialog.loading"
+        :disabled="deleteDialog.reason.trim().length < 5"
+        :label="__('Delete')"
+        @click="confirmDelete"
+      />
+    </template>
+  </Dialog>
 </template>
 
 <script setup lang="ts">
@@ -83,27 +136,35 @@ import Icon from "@/components/Icon.vue";
 import { MultipleAvatar } from "@/components";
 import LayoutHeader from "@/components/LayoutHeader.vue";
 import TicketMergeModal from "@/components/ticket/TicketMergeModal.vue";
+// HLB-FORK: ticket-repeat
+import TicketRepeatDialog from "@/components/ticket-agent/TicketRepeatDialog.vue";
+import TicketStatusDialogs from "@/components/ticket-agent/TicketStatusDialogs.vue";
+import { useTicketStatusChange } from "@/composables/useTicketStatusChange";
 import { showMergeModal } from "@/pages/ticket/modalStates";
 import {
   createToast,
   setupCustomizations,
 } from "@/composables/formCustomisation";
-import { useNotifyTicketUpdate } from "@/composables/realtime";
+// HLB-FORK: cancel-reason — the feed reloads after a status change.
+import { reloadTicketFeed } from "@/composables/useTicket";
 import { useShortcut } from "@/composables/shortcuts";
 import { useView } from "@/composables/useView";
-import { useAuthStore } from "@/stores/auth";
 import { globalStore } from "@/stores/globalStore";
 import { useTicketStatusStore } from "@/stores/ticketStatus";
 import { __ } from "@/translation";
 import { CustomizationSymbol, TicketSymbol, View } from "@/types";
-import { HDTicketStatus } from "@/types/doctypes";
 import { getIcon } from "@/utils";
+// HLB-FORK: error-text
+import { errorText } from "@/utils";
 import {
   Breadcrumbs,
   Button,
   call,
   createResource,
+  // HLB-FORK: cancel-reason
+  Dialog,
   Dropdown,
+  FormControl,
   toast,
 } from "frappe-ui";
 import {
@@ -113,15 +174,17 @@ import {
   inject,
   onMounted,
   PropType,
+  reactive,
   ref,
   useTemplateRef,
   watchEffect,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import LucideMerge from "~icons/lucide/merge";
+// HLB-FORK: ticket-repeat
+import LucideRepeat from "~icons/lucide/repeat";
 import { IndicatorIcon } from "../icons";
 import TicketSubjectModal from "./TicketSubjectModal.vue";
-const { isAdmin } = useAuthStore();
 const { $dialog } = globalStore();
 
 defineProps({
@@ -140,24 +203,13 @@ const ticket = inject(TicketSymbol)!;
 const customizations = inject(CustomizationSymbol)!;
 const showSubjectDialog = ref(false);
 
-const { notifyTicketUpdate } = useNotifyTicketUpdate(ticket.value?.name);
-const statusDropdown = computed(() => {
-  const statuses =
-    ticketStatusStore.statuses.data?.filter((s) => s.enabled) || [];
-  return statuses.map((o: HDTicketStatus) => ({
-    label: __(o.label_agent),
-    value: o.label_agent,
-    onClick: () => {
-      notifyTicketUpdate("Status", o.label_agent);
-      if (ticket.value.doc.status === o.label_agent) return;
-      ticket.value.setValue.submit({ status: o.label_agent });
-    },
-    icon: () =>
-      h(IndicatorIcon, {
-        class: o.parsed_color,
-      }),
-  }));
-});
+// HLB-FORK: cancel-reason / HLB-FORK: close-comment — the status menu and its two
+// dialogs, shared with the mobile page (composables/useTicketStatusChange.ts).
+const statusChange = useTicketStatusChange(ticket, () =>
+  reloadTicketFeed(ticket.value.name)
+);
+const cancelContext = statusChange.cancelContext;
+
 const breadcrumbs = computed(() => {
   let items = [{ label: __("Tickets"), route: { name: "TicketsAgent" } }];
   if (route.query.view) {
@@ -187,34 +239,49 @@ function updateField(fieldname: string, value: string, callback = () => {}) {
   callback();
 }
 
+// HLB-FORK: ticket-repeat
+const showRepeatDialog = ref(false);
+
+// HLB-FORK: delete-reason — see the dialog in the template.
+const deleteDialog = reactive({
+  show: false,
+  reason: "",
+  error: "",
+  loading: false,
+});
+
 function handleDeleteTicket() {
-  $dialog({
-    title: __(`Delete ticket #${ticket?.value?.name}`),
-    message: __(
-      "Are you sure you want to delete this ticket? This is an irreversible action and cannot be undone."
-    ),
-    actions: [
-      {
-        label: __("Delete"),
-        theme: "red",
-        iconLeft: "lucide-trash-2",
-        variant: "solid",
-        onClick({ close }) {
-          call("helpdesk.api.ticket.delete_ticket", {
-            name: ticket?.value?.doc.name,
-          })
-            .then(() => {
-              toast.success(__("Ticket deleted successfully."));
-              router.push({ name: "TicketsAgent" });
-            })
-            .catch((err: any) => {
-              toast.error(err || __("Failed to delete ticket."));
-            });
-          close();
-        },
-      },
-    ],
-  });
+  deleteDialog.reason = "";
+  deleteDialog.error = "";
+  deleteDialog.loading = false;
+  deleteDialog.show = true;
+}
+
+function confirmDelete() {
+  const reason = deleteDialog.reason.trim();
+  if (reason.length < 5) return;
+  deleteDialog.loading = true;
+  deleteDialog.error = "";
+  call("company_helpdesk.setup.deletion.delete_with_reason", {
+    tickets: JSON.stringify([ticket?.value?.doc.name]),
+    reason,
+  })
+    .then((result: { deleted: string[]; failed: { error: string }[] }) => {
+      if (result?.deleted?.length) {
+        deleteDialog.show = false;
+        toast.success(__("Ticket deleted."));
+        router.push({ name: "TicketsAgent" });
+        return;
+      }
+      deleteDialog.error =
+        result?.failed?.[0]?.error || __("Could not delete the ticket.");
+    })
+    .catch((error: any) => {
+      deleteDialog.error = errorText(error, __("Could not delete the ticket."));
+    })
+    .finally(() => {
+      deleteDialog.loading = false;
+    });
 }
 
 const ticketCount = createResource({
@@ -246,6 +313,12 @@ const defaultActions = computed(() => {
       onClick: () => (showMergeModal.value = true),
     });
   }
+  // HLB-FORK: ticket-repeat — raise a copy of this ticket on a schedule (#81).
+  items.push({
+    label: __("Repeat"),
+    icon: LucideRepeat,
+    onClick: () => (showRepeatDialog.value = true),
+  });
 
   return [
     {
@@ -257,7 +330,8 @@ const defaultActions = computed(() => {
 });
 
 const deleteAction = computed(() => {
-  if (!isAdmin) return [];
+  // HLB-FORK: delete-reason — Super Admins only (#52), as the server decides.
+  if (!cancelContext.data?.can_delete) return [];
   return [
     {
       group: __("Default actions"),

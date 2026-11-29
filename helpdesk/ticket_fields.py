@@ -13,7 +13,17 @@ from helpdesk.utils import is_agent
 
 AGENT_WORKFLOW_FIELDS = {"_assign", "_liked_by", "_user_tags"}
 # only these reach the client; visible_to and editable_after_creation stay on the server
-CLIENT_COLUMNS = ("fieldname", "required", "placeholder", "url_method")
+# HLB-FORK: multi-select, intake-agent-fields — hlb_multiple (our Custom Field on
+# the template row) makes a field multi-choice; visible_to lets the intake form
+# leave agent-only rows off for agents too. Customers never get those rows.
+CLIENT_COLUMNS = (
+    "fieldname",
+    "required",
+    "placeholder",
+    "url_method",
+    "hlb_multiple",
+    "visible_to",
+)
 
 
 class TicketFields:
@@ -113,6 +123,7 @@ class TicketFields:
                 "required",
                 "placeholder",
                 "url_method",
+                "hlb_multiple",  # HLB-FORK: multi-select
             ],
             order_by="idx",
         )

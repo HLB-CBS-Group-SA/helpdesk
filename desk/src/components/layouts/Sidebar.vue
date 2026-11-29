@@ -28,17 +28,12 @@
           />
         </template>
       </div>
-      <SidebarItem
-        v-if="isOnboardingStepsCompleted && !isCustomerPortal"
-        :label="__('Help')"
-        :icon="HelpIcon"
-        :on-click="
-          () => {
-            showHelpModal = minimize ? true : !showHelpModal;
-            minimize = !showHelpModal;
-          }
-        "
-      />
+      <!-- HLB-FORK: brand-logo — Help moved to the profile menu (app #109),
+      so the foot of the sidebar is the logo alone. -->
+    </template>
+    <!-- HLB-FORK: brand-logo -->
+    <template #brand="{ isCollapsed }">
+      <HLBWordmark :is-collapsed="isCollapsed" />
     </template>
   </AppSidebar>
 
@@ -102,6 +97,8 @@ import { computed, h, markRaw, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppSidebar from "./AppSidebar.vue";
 import TrialCard from "./TrialCard.vue";
+// HLB-FORK: brand-logo
+import HLBWordmark from "./HLBWordmark.vue";
 import { showShortcutsModal } from "./layoutSettings";
 
 import { useShortcut } from "@/composables/shortcuts";
@@ -190,6 +187,17 @@ const agentPortalDropdown = computed(() => [
     label: __("Shortcuts"),
     icon: h(LucideKeyboard),
     onClick: () => (showShortcutsModal.value = true),
+  },
+  // HLB-FORK: brand-logo — Help, moved here from the foot of the sidebar
+  // (app #109). Same behaviour and condition as the sidebar item it replaces.
+  {
+    label: __("Help"),
+    icon: h(HelpIcon),
+    onClick: () => {
+      showHelpModal.value = minimize.value ? true : !showHelpModal.value;
+      minimize.value = !showHelpModal.value;
+    },
+    condition: () => isOnboardingStepsCompleted.value,
   },
   {
     label: __("Settings"),
@@ -388,6 +396,10 @@ const articles = ref([
         name: "lesson-3-agents-teams",
         title: __("Agents & Teams"),
       },
+      // HLB-FORK: label-i18n — these three were the only onboarding titles
+      // rendered raw, which is why "Customers & Contacts" survived the
+      // Department rename and "Knowledge Base" the FAQ one while every
+      // sibling around them changed. See setup/terminology.py.
       {
         name: "customers-contacts",
         title: __("Customers & Contacts"),

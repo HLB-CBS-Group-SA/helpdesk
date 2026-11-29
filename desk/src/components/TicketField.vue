@@ -22,6 +22,8 @@
 </template>
 
 <script setup lang="ts">
+// HLB-FORK: multi-select
+import { MultiSelect } from "@/components";
 import FieldLabel from "@/components/FieldLabel.vue";
 import TicketPriority from "@/components/TicketPriority.vue";
 import { APIOptions, Field, FieldValue } from "@/types";
@@ -148,7 +150,20 @@ function combobox(options: Option[]) {
 }
 
 const component = computed(() => {
-  if (props.field.url_method) {
+  // HLB-FORK: multi-select — before url_method, as on the intake form, so the
+  // agent view shows every chosen item, not one Combobox value (app #119).
+  // MultiSelect emits update:modelValue with the joined string, which the
+  // default listener below commits.
+  if (props.field.hlb_multiple) {
+    return h(MultiSelect, {
+      options: props.field.url_method
+        ? apiOptions.data || []
+        : (props.field.options || "")
+            .split("\n")
+            .filter(Boolean)
+            .map((o: string) => ({ label: o, value: o })),
+    });
+  } else if (props.field.url_method) {
     return combobox(apiOptions.data || []);
   } else if (props.field.fieldtype === "Link" && props.field.options) {
     const linkProps = {
@@ -211,6 +226,14 @@ let linkPickerOpen = false;
 let linkModel: FieldValue = null;
 
 const listeners = computed(() => {
+  // HLB-FORK: multi-select — the field is Small Text, so the text branch below
+  // would wait for a blur MultiSelect never fires; commit its joined string.
+  if (props.field.hlb_multiple) {
+    return {
+      "update:modelValue": (value: string) =>
+        emitUpdate(props.field.fieldname, value),
+    };
+  }
   const fieldtype = props.field.fieldtype;
   if ([...textFields, ...numberFields].includes(fieldtype)) {
     return {
