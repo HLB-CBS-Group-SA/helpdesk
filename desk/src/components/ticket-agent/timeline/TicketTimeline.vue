@@ -28,7 +28,16 @@
 
         <!-- reuse the framework row, bolding tag names alongside the actor -->
         <template #item-log="{ activity }">
-          <LogItem :activity="withTagNamesBold(activity)" />
+          <!-- HLB-FORK: requester-activity — a requester's closing or cancelling remark is an
+               activity line (only agents write notes); tint it so it stands out (owner 2026-11-29) -->
+          <div
+            v-if="byRequester(activity)"
+            class="rounded bg-surface-amber-2"
+            :title="__('Written by the requester')"
+          >
+            <LogItem :activity="withTagNamesBold(activity)" />
+          </div>
+          <LogItem v-else :activity="withTagNamesBold(activity)" />
         </template>
 
         <template #item-comment="{ activity }">
@@ -329,6 +338,16 @@ function withTagNamesBold(activity: LogActivity): LogActivity {
       assignees: [...(activity.data.assignees ?? []), ...names],
     },
   };
+}
+
+// HLB-FORK: requester-activity — an info line whose author raised the ticket
+function byRequester(activity: LogActivity): boolean {
+  const raisedBy = ticket.value?.doc?.raised_by;
+  return (
+    activity.data?.subtype === "info" &&
+    !!raisedBy &&
+    activity.author?.email?.toLowerCase() === raisedBy.toLowerCase()
+  );
 }
 
 function withEmailFixups(activity: EmailActivity): EmailActivity {
