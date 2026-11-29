@@ -175,28 +175,37 @@ def merge_ticket(source: str, target: str):
 
     controller = get_controller("HD Ticket")
 
-    source_comments = frappe.get_all(
-        "Comment",
-        filters={"reference_doctype": "HD Ticket", "reference_name": source},
-        pluck="name",
-    )
-    duplicate_list_retain_timestamp("Comment", source_comments, target, controller)
+    # HLB-FORK: merge-keeps-status — the copies below are history, not new
+    # messages. Without this flag each copied inbound email runs the target's
+    # on_communication_update, which reopens it onto the default open status
+    # ("Unassigned" here) and bumps last_customer_response. frappe.flags lasts
+    # for a whole request or background job, so clear it even when a copy fails.
+    frappe.flags.hd_merge_target = target
+    try:
+        source_comments = frappe.get_all(
+            "Comment",
+            filters={"reference_doctype": "HD Ticket", "reference_name": source},
+            pluck="name",
+        )
+        duplicate_list_retain_timestamp("Comment", source_comments, target, controller)
 
-    source_communications = frappe.get_all(
-        "Communication",
-        filters={"reference_doctype": "HD Ticket", "reference_name": source},
-        pluck="name",
-    )
-    duplicate_list_retain_timestamp(
-        "Communication", source_communications, target, controller
-    )
+        source_communications = frappe.get_all(
+            "Communication",
+            filters={"reference_doctype": "HD Ticket", "reference_name": source},
+            pluck="name",
+        )
+        duplicate_list_retain_timestamp(
+            "Communication", source_communications, target, controller
+        )
 
-    source_attachments = frappe.get_all(
-        "File",
-        filters={"attached_to_doctype": "HD Ticket", "attached_to_name": source},
-        pluck="name",
-    )
-    duplicate_list_retain_timestamp("File", source_attachments, target, controller)
+        source_attachments = frappe.get_all(
+            "File",
+            filters={"attached_to_doctype": "HD Ticket", "attached_to_name": source},
+            pluck="name",
+        )
+        duplicate_list_retain_timestamp("File", source_attachments, target, controller)
+    finally:
+        frappe.flags.hd_merge_target = None
 
     doc = frappe.get_doc("HD Ticket", source)
 
@@ -391,8 +400,14 @@ def duplicate_ticket(ticket_doc, subject):
 @agent_only
 def get_ticket_customizations():
     """Every field the agent details tab may show, as this user may see it."""
+    # HLB-FORK: sidebar-fields — template rows also carry depends_on and the
+    # rest of their live meta (TicketFields.get_form), so the agent sidebar can
+    # hide fields that do not apply to the ticket's type. Permission levels
+    # still decide which rows appear at all: both lists come from TicketFields.
+    ticket_fields = TicketFields()
+    form = {f.fieldname: f for f in ticket_fields.get_form()}
     return {
-        "fields": TicketFields().get_layout(),
+        "fields": [form.get(f.fieldname, f) for f in ticket_fields.get_layout()],
         "_form_script": get_form_script("HD Ticket"),
     }
 

@@ -6,9 +6,11 @@
       </template>
       <template #right-header>
         <div class="absolute end-0 pe-2">
-          <Dropdown :options="dropdownOptions">
+          <!-- HLB-FORK: cancel-reason / HLB-FORK: close-comment — the desktop status menu's
+               rules and dialogs (composables/useTicketStatusChange.ts). -->
+          <Dropdown :options="statusChange.statusOptions">
             <template #default="{ open }">
-              <Button :label="ticket.doc.status">
+              <Button :label="__(ticket.doc.status)">
                 <template #prefix>
                   <IndicatorIcon
                     :class="
@@ -29,6 +31,11 @@
         </div>
       </template>
     </LayoutHeader>
+    <TicketStatusDialogs
+      v-if="ticket.doc?.name"
+      :change="statusChange"
+      :ticket="ticket"
+    />
     <header
       class="flex h-12 items-center justify-between gap-2 py-[7px] px-3 border-b"
       v-if="ticket.doc?.name"
@@ -169,6 +176,15 @@
                   "
                   class="!border-0"
                 />
+                <!-- HLB-FORK: request-form — the ticket type's own form, one
+                     column, as on desktop (it renders nothing otherwise). -->
+                <TicketRequestSection
+                  v-if="ticket.doc?.name"
+                  :ticket-id="ticket.doc.name"
+                  :context="ticket.doc"
+                  compact
+                  @changed="reloadTicket(props.ticketId)"
+                />
               </div>
 
               <!-- Rest Activities -->
@@ -289,9 +305,14 @@ import CustomActions from "@/components/CustomActions.vue";
 import AssignTo from "@/components/ticket-agent/AssignTo.vue";
 import SetContactPhoneModal from "@/components/ticket/SetContactPhoneModal.vue";
 import TicketSLA from "@/components/ticket-agent/TicketSLA.vue";
+import TicketStatusDialogs from "@/components/ticket-agent/TicketStatusDialogs.vue";
+import { useTicketStatusChange } from "@/composables/useTicketStatusChange";
 import TicketAgentFields from "@/components/ticket/TicketAgentFields.vue";
+// HLB-FORK: request-form
+import TicketRequestSection from "@/components/ticket-agent/TicketRequestSection.vue";
 import {
   createToast,
+  evaluateDependsOnValue, // HLB-FORK: sidebar-fields
   parseField,
   setupCustomizations,
 } from "@/composables/formCustomisation";
@@ -316,7 +337,6 @@ import {
   TicketContactSymbol,
   TicketSymbol,
 } from "@/types";
-import { HDTicketStatus } from "@/types/doctypes";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 
@@ -425,30 +445,44 @@ const ticketFields = computed(() => {
     (f) => !coreFieldNames.includes(f.fieldname)
   );
 
-  return custom_fields
-    .map((f) => {
-      let fieldMeta = getField(f.fieldname);
-      if (!fieldMeta) return null;
-      fieldMeta = parseField(fieldMeta, ticket.value.doc);
-      return {
-        label: fieldMeta?.label || f.fieldname,
-        fieldname: f.fieldname,
-        fieldtype: fieldMeta?.fieldtype,
-        options: fieldMeta?.options || "",
-        placeholder:
-          f.placeholder || `Enter ${fieldMeta?.label || f.fieldname}`,
-        readonly: Boolean(fieldMeta.read_only),
-        disabled: Boolean(fieldMeta.read_only),
-        url_method: f.url_method || "",
-        required: f.required || fieldMeta?.reqd || false,
-        visible:
-          fieldMeta.display_via_depends_on &&
-          !fieldMeta.hidden &&
-          (!!ticket.value.doc[f.fieldname] || !fieldMeta.read_only),
-      };
-    })
-    .filter(Boolean);
+  return (
+    custom_fields
+      .map((f) => {
+        let fieldMeta = getField(f.fieldname);
+        if (!fieldMeta) return null;
+        fieldMeta = parseField(fieldMeta, ticket.value.doc);
+        return {
+          label: fieldMeta?.label || f.fieldname,
+          fieldname: f.fieldname,
+          fieldtype: fieldMeta?.fieldtype,
+          options: fieldMeta?.options || "",
+          placeholder:
+            f.placeholder || `Enter ${fieldMeta?.label || f.fieldname}`,
+          readonly: Boolean(fieldMeta.read_only),
+          disabled: Boolean(fieldMeta.read_only),
+          url_method: f.url_method || "",
+          required: f.required || fieldMeta?.reqd || false,
+          visible:
+            fieldMeta.display_via_depends_on &&
+            !fieldMeta.hidden &&
+            (!!ticket.value.doc[f.fieldname] || !fieldMeta.read_only),
+        };
+      })
+      // HLB-FORK: sidebar-fields — TicketAgentFields ignores `visible`; keep only
+      // what TicketDetailsTab shows on desktop (see appliesToTicket below).
+      .filter((f) => f?.visible && appliesToTicket(f.fieldname))
+  );
 });
+
+// HLB-FORK: sidebar-fields — the same test as TicketDetailsTab: the template
+// field's depends_on holds for this ticket, or the field already has a value.
+function appliesToTicket(fieldname: string) {
+  const f = customizations.data?.fields?.find((c) => c.fieldname === fieldname);
+  if (!f?.depends_on) return true;
+  if (evaluateDependsOnValue(f.depends_on, ticket.value.doc)) return true;
+  const val = ticket.value.doc[fieldname];
+  return val !== null && val !== undefined && val !== "";
+}
 
 // Merged ticket doc with computed fields for TicketAgentFields
 const ticketWithFields = computed(() => ({
@@ -502,19 +536,11 @@ const breadcrumbs = computed(() => {
   return items;
 });
 
-const dropdownOptions = computed(() =>
-  ticketStatusStore.statuses.data
-    ?.filter((o: HDTicketStatus) => o.enabled)
-    .map((o: HDTicketStatus) => ({
-      label: o.label_agent,
-      value: o.label_agent,
-      onClick: () => ticket.value.setValue.submit({ status: o.label_agent }),
-      icon: () =>
-        h(IndicatorIcon, {
-          class: o.parsed_color,
-        }),
-    }))
-);
+// HLB-FORK: cancel-reason / HLB-FORK: close-comment — the plain status write was refused
+// by the server for Closed and Cancelled, which need a comment or a reason.
+const statusChange = useTicketStatusChange(ticket, () => {
+  timelineRef.value[0]?.reload();
+});
 
 const tabs: ComputedRef<TabObject[]> = computed(() => {
   const _tabs = [

@@ -13,7 +13,8 @@ from helpdesk.utils import is_agent
 
 AGENT_WORKFLOW_FIELDS = {"_assign", "_liked_by", "_user_tags"}
 # only these reach the client; visible_to and editable_after_creation stay on the server
-CLIENT_COLUMNS = ("fieldname", "required", "placeholder", "url_method")
+# HLB-FORK: multi-select — hlb_multiple (our Custom Field) makes a row multi-choice.
+CLIENT_COLUMNS = ("fieldname", "required", "placeholder", "url_method", "hlb_multiple")
 
 
 class TicketFields:
@@ -54,6 +55,15 @@ class TicketFields:
             if self.meta.has_field(row.fieldname)
         ]
 
+    # HLB-FORK: intake-agent-fields — agent-only rows are an agent's work on an existing
+    # ticket, never asked when raising one, agent or not (app 2026-11-15).
+    def get_intake_form(self) -> list[frappe._dict]:
+        return [
+            self.get_form_field(row)
+            for row in self.visible_template_rows
+            if row.visible_to != "Agents" and self.meta.has_field(row.fieldname)
+        ]
+
     def get_form_field(self, row: frappe._dict) -> frappe._dict:
         docfield = self.meta.get_field(row.fieldname)
         return frappe._dict(
@@ -68,7 +78,7 @@ class TicketFields:
         )
 
     def get_client_field(self, row: frappe._dict) -> frappe._dict:
-        return frappe._dict({column: row[column] for column in CLIENT_COLUMNS})
+        return frappe._dict({column: row.get(column) for column in CLIENT_COLUMNS})
 
     @cached_property
     def visible_template_rows(self) -> list[frappe._dict]:
@@ -100,19 +110,23 @@ class TicketFields:
     @cached_property
     def template_rows(self) -> list[frappe._dict]:
         """The template's rows, read once and only when asked for."""
+        fields = [
+            "fieldname",
+            "visible_to",
+            "editable_after_creation",
+            "required",
+            "placeholder",
+            "url_method",
+        ]
+        # HLB-FORK: multi-select — our Custom Field; absent until company_helpdesk syncs it
+        if frappe.get_meta("HD Ticket Template Field").has_field("hlb_multiple"):
+            fields.append("hlb_multiple")
         return frappe.get_all(
             "HD Ticket Template Field",
             filters={
                 "parent": self.template,
                 "parenttype": "HD Ticket Template",
             },
-            fields=[
-                "fieldname",
-                "visible_to",
-                "editable_after_creation",
-                "required",
-                "placeholder",
-                "url_method",
-            ],
+            fields=fields,
             order_by="idx",
         )
