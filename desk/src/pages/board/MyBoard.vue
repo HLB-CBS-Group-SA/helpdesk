@@ -128,7 +128,7 @@
                     <Button
                       variant="ghost"
                       size="sm"
-                      icon="more-horizontal"
+                      icon="lucide-more-horizontal"
                       :aria-label="__('Move to')"
                     />
                   </Dropdown>
@@ -187,10 +187,9 @@
             {{ __(dueDialog.dateLabel) }}
           </div>
           <DateTimePicker
-            :value="dueDialog.date"
+            v-model="dueDialog.date"
             :format="dateTimeFormat"
             :disabled="saveDue.loading"
-            @change="(v: string) => (dueDialog.date = v)"
           />
         </div>
         <p v-if="dueDialog.error" class="text-p-sm text-ink-red-7 mt-2">

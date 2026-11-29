@@ -725,10 +725,8 @@ const customOnChange = computed(() => template.data?._customOnChange);
 // nothing left to except. Removed rather than left inert: an unused branch in
 // a forked file is one more thing to re-land on the next rebase for no
 // behaviour. See customisations.manifest.json id=ui-customer-priority.
-// HLB-FORK: intake-agent-fields — agent-only fields (Visible to: Agents) are the agent's
-// workflow on an existing ticket, never asked when raising one, agent or not (app 2026-11-15).
 const visibleFields = computed(() => {
-  let _fields = template.data?.fields?.filter((f) => f.visible_to !== "Agents");
+  let _fields = template.data?.fields;
   if (!_fields) return [];
   return _fields.map((field) => parseField(field, templateFields));
 });

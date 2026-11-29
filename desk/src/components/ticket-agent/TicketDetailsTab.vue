@@ -182,6 +182,7 @@ import { confirmTypeChange } from "@/composables/useTypeChangeWarning";
 import { useShortcut } from "@/composables/shortcuts";
 import { getMeta } from "@/stores/meta";
 import { useTicketStatusStore } from "@/stores/ticketStatus";
+import { reloadTicketFeed } from "@/composables/useTicket";
 import { __ } from "@/translation.ts";
 import {
   AssigneeSymbol,
@@ -216,7 +217,7 @@ const recentSimilarTickets = inject(RecentSimilarTicketsSymbol)!;
 function onProcurementChanged() {
   ticket.value.reload();
   assignees.value.reload();
-  activities.value.reload();
+  reloadTicketFeed(ticket.value.name);
 }
 const { getFields, getField } = getMeta("HD Ticket");
 const { notifyTicketUpdate } = useNotifyTicketUpdate(ticket.value?.name);

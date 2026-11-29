@@ -119,7 +119,7 @@
         class="w-full"
         variant="solid"
         theme="red"
-        icon-left="trash-2"
+        icon-left="lucide-trash-2"
         :loading="deleteDialog.loading"
         :disabled="deleteDialog.reason.trim().length < 5"
         :label="__('Delete')"

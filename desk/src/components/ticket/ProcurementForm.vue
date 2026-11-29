@@ -62,10 +62,8 @@
             <DatePicker
               v-else-if="meta[name]?.fieldtype === 'Date'"
               :format="dateFormat"
-              :value="doc[name]"
               :model-value="doc[name]"
               @update:model-value="(v) => set(name, v)"
-              @change="(v) => set(name, v?.target?.value ?? v?.value ?? v)"
             />
             <!-- HLB-FORK: procurement-form — the members of the Entra group
                  Helpdesk - Directors, or the list the daily sync stored; the
@@ -691,7 +689,7 @@ const FileList = defineComponent({
                   h(Button, {
                     variant: "ghost",
                     size: "sm",
-                    icon: "x",
+                    icon: "lucide-x",
                     "aria-label": __("Remove"),
                     onClick: () => send("remove", f),
                   }),

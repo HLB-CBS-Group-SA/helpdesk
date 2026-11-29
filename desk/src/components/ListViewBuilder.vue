@@ -177,7 +177,7 @@
         class="w-full"
         variant="solid"
         theme="red"
-        icon-left="trash-2"
+        icon-left="lucide-trash-2"
         :loading="deleteReason.loading"
         :disabled="deleteReason.text.trim().length < 5"
         :label="__('Delete')"

@@ -115,10 +115,9 @@
           {{ __(change.dueFields.date_label || "Due date / Meeting date") }}
         </div>
         <DateTimePicker
-          :value="change.dueDialog.date"
+          v-model="change.dueDialog.date"
           :format="dateTimeFormat"
           :disabled="ticket.setValue.loading"
-          @change="(v: string) => (change.dueDialog.date = v)"
         />
       </div>
       <p v-if="change.dueDialog.error" class="text-p-sm text-ink-red-7 mt-2">
