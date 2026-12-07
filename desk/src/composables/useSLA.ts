@@ -124,10 +124,12 @@ export function useSLA(ticket: Ref<TicketLike | null | undefined>): {
     const pausedBeforeBreach =
       !d.resolution_by ||
       dayjsLocal(d.resolution_by).isAfter(dayjsLocal(d.on_hold_since));
+    // HLB-FORK: scheduled-date — an agreed date (app #226) is a live target, not a hold.
     if (
       d.status_category === "Paused" &&
       d.on_hold_since &&
-      pausedBeforeBreach
+      pausedBeforeBreach &&
+      !d.hlb_due_date
     ) {
       return metric("hold", "On Hold", "blue", { dueBy: d.resolution_by });
     }

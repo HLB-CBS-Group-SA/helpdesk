@@ -245,6 +245,10 @@ const options = computed(() => ({
     resolution_by: {
       custom: ({ row, item }) => handleResolutionByField(row, item),
     },
+    // HLB-FORK: scheduled-date — the date agreed for a paused ticket (app #226).
+    hlb_due_date: {
+      custom: ({ item }) => scheduledDateCell(item),
+    },
   },
   isCustomerPortal: isCustomerPortal.value,
   selectable: true,
@@ -296,6 +300,18 @@ function handleResponseByField(row: any, item: string) {
   );
 }
 
+// HLB-FORK: scheduled-date
+function scheduledDateCell(item: string) {
+  if (!item) return null;
+  return h(
+    Tooltip,
+    { text: dayjsLocal(item).format("LLLL") },
+    h("span", { class: "text-base text-ink-gray-7" }, [
+      dayjsLocal(item).format("D MMM YYYY, HH:mm"),
+    ])
+  );
+}
+
 function slaOutcomeBadge(fulfilled: boolean) {
   return h(Badge, {
     label: fulfilled ? __("Fulfilled") : __("Failed"),
@@ -307,7 +323,9 @@ function slaOutcomeBadge(fulfilled: boolean) {
 function handleResolutionByField(row: any, item: string) {
   if (!row.sla) return null;
   const status = getStatus(row.status) || {};
-  if (status.category === "Paused") {
+  // HLB-FORK: scheduled-date — a paused ticket with an agreed date counts down to
+  // it (the server moved resolution_by there) and fails once it has passed.
+  if (status.category === "Paused" && !row.hlb_due_date) {
     return h(Badge, {
       label: __("Paused"),
       theme: "blue",
