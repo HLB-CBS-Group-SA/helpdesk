@@ -1,5 +1,5 @@
 <template>
-  <div v-if="cards.length" class="space-y-0.5">
+  <div v-if="cards.length || scheduledDate" class="space-y-0.5">
     <div
       v-for="card in cards"
       :key="card.title"
@@ -43,6 +43,14 @@
         </HoverCard>
       </div>
     </div>
+    <!-- HLB-FORK: scheduled-date — the agreed date stays on screen, not only in
+         the Resolution hover card. -->
+    <div v-if="scheduledDate" class="flex min-h-7 items-center gap-2 leading-5">
+      <FieldLabel label="Scheduled Date" />
+      <span class="min-w-0 truncate ps-[9px] text-base text-ink-gray-8">
+        {{ scheduledDate }}
+      </span>
+    </div>
   </div>
 </template>
 
@@ -82,6 +90,11 @@ const cards = computed<SLACard[]>(() =>
     },
   ].filter((card): card is SLACard => Boolean(card.metric))
 );
+
+const scheduledDate = computed(() => {
+  const date = ticket.value.doc.hlb_due_date as string | undefined;
+  return date ? fmt(date) : "";
+});
 
 function cardValue(card: SLACard): string {
   if (card.metric.state !== "fulfilled") return __(card.metric.value);
