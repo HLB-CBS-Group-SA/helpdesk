@@ -19,6 +19,14 @@
       class="hlb-wordmark hlb-wordmark-dark"
       draggable="false"
     />
+    <!-- HLB-FORK: brand-logo — the running build under the logo (app #227). -->
+    <p
+      v-if="build.data?.build"
+      class="mt-1 truncate text-xs text-ink-gray-5 select-text"
+      :title="__('Build {0}', [build.data.build])"
+    >
+      {{ __("Build {0}", [build.data.build]) }}
+    </p>
   </div>
 </template>
 
@@ -26,8 +34,16 @@
 import logoBlue from "@/assets/hlb/hlb-logo-blue.webp";
 import logoWhite from "@/assets/hlb/hlb-logo-white.webp";
 import { __ } from "@/translation";
+import { createResource } from "frappe-ui";
 
 defineProps<{ isCollapsed: boolean }>();
+
+const build = createResource({
+  url: "company_helpdesk.api.build_info",
+  method: "GET",
+  cache: "hlb-build-info",
+  auto: true,
+});
 </script>
 
 <style>

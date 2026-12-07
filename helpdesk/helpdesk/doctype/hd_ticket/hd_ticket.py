@@ -1171,6 +1171,20 @@ class HDTicket(Document, CustomerEditController):
                 "key": "resolution_by",
                 "width": "8rem",
             },
+            # HLB-FORK: scheduled-date — the date agreed for a paused ticket, after
+            # Resolution (app #226); only where company_helpdesk adds the field.
+            *(
+                [
+                    {
+                        "label": "Scheduled Date",
+                        "type": "Datetime",
+                        "key": "hlb_due_date",
+                        "width": "9rem",
+                    }
+                ]
+                if frappe.get_meta("HD Ticket").has_field("hlb_due_date")
+                else []
+            ),
             {
                 "label": "Assigned To",
                 "type": "MultipleAvatar",
@@ -1297,6 +1311,9 @@ class HDTicket(Document, CustomerEditController):
             "_assign",
             "resolution_date",
         ]
+        # HLB-FORK: scheduled-date — the Resolution cell needs the date in every view.
+        if frappe.get_meta("HD Ticket").has_field("hlb_due_date"):
+            rows.append("hlb_due_date")
         return {
             "columns": (
                 customer_portal_columns if show_customer_portal_fields else columns

@@ -299,11 +299,17 @@ def duplicate_list_retain_timestamp(doctype, activities: list, target: str, cont
 @frappe.whitelist()
 @agent_only
 def split_ticket(subject: str, communication_id: str):
-    communicaton_creation_time = frappe.db.get_value(
-        "Communication", communication_id, "creation"
-    )
+    # HLB-FORK: split-perms — upstream #4061: split needs write on the ticket, as
+    # merge does, and the email must belong to a ticket.
+    reference_doctype, ticket_id, communicaton_creation_time = frappe.db.get_value(
+        "Communication",
+        communication_id,
+        ["reference_doctype", "reference_name", "creation"],
+    ) or (None, None, None)
+    if reference_doctype != "HD Ticket" or not ticket_id:
+        frappe.throw(_("Email is not part of a ticket"), frappe.DoesNotExistError)
+    frappe.has_permission("HD Ticket", "write", doc=ticket_id, throw=True)
 
-    ticket_id = frappe.db.get_value("Communication", communication_id, "reference_name")
     ticket_doc = frappe.get_doc("HD Ticket", ticket_id)
     new_ticket = duplicate_ticket(ticket_doc, subject)
 
