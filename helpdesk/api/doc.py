@@ -119,6 +119,10 @@ def get_list_data(
         # the SLA columns can't tell fulfilled from due without these, and no saved view lists them
         for field in SLA_ROW_FIELDS:
             rows.append(field) if field not in rows else rows
+        # HLB-FORK: scheduled-date — the Resolution cell needs the date in every view,
+        # including saved views that do not show the Scheduled Date column.
+        if "hlb_due_date" not in rows and frappe.get_meta(doctype).has_field("hlb_due_date"):
+            rows.append("hlb_due_date")
     data = (
         frappe.get_list(
             doctype,
